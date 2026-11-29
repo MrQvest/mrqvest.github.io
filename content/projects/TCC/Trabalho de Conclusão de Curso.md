@@ -4,6 +4,7 @@ date: 2026-10-30
 modified: 2026-10-30
 tags:
   - university
+  - seed
 ---
 # Resumo
 
@@ -17,7 +18,7 @@ Este trabalho tem como tema a experiência subjetiva de uma viagem à região da
 
 Será feita uma [[Linha do Tempo Interativa.canvas|Linha do Tempo Interativa]]. Já pode ser testada hoje.
 
-[[A Chegada em Erlangen]]
+[[Aterrissagem em Amserdã]]
 
 # *Softwares* Utilizados
 
