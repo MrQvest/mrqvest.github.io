@@ -7,16 +7,56 @@ aliases:
 
 Quartz 5 is a ground-up rearchitecture of Quartz focused on extensibility, performance, and Obsidian compatibility. If you're coming from v4, see [[migrating|Migrating to Quartz 5]] for the upgrade path.
 
+## New in 5.6
+
+Upgrading from 5.5? See [[getting-started/upgrading#Upgrading from 5.5 to 5.6|Upgrading from 5.5 to 5.6]].
+
+- **Code highlighted as in Obsidian** — [[SyntaxHighlighting]] 2.0 uses [Opal](https://github.com/quartz-community/opal) by default: Obsidian's tokens and code colours, so an Obsidian theme colours code as it does in Obsidian, and highlighting is several times faster. `engine: shiki` keeps Shiki and its themes.
+- **Faster builds** — pages are rendered in the same worker threads that parse the content (a 1,220-page site: rendering 23.6 s → 14.6 s), smaller sites parse in worker threads too, the threads start while the configuration loads, Node's compile cache is kept between builds, and social images use every CPU core. Highlighting now runs after the other Markdown plugins (order 60), about 12% less CPU on code-heavy sites. In watch mode, a rebuild no longer renders every tag and folder page's body (about 20% faster). Large sites also use less memory: at most 8 threads without `--concurrency`.
+- **Sites that work opened from disk** — `npx quartz build --offline` builds a site that works from `file://`, without a server or a network: links point to `.html` files, the search index loads without `fetch()`, and fonts, KaTeX, the graph's libraries and Mermaid's renderer are bundled. SPA navigation, popovers, prefetching and analytics are off. See [[cli/build#Offline sites|Offline sites]].
+- **Smaller pages** — the [[Darkmode]], [[ReaderMode]] and [[Graph]] icons are minified and served from one shared, cached file (`static/icons-<hash>.svg`) instead of being repeated in every page: a note page is about a third smaller gzipped. Plugins can do the same for their icons: see [[creating components#Icons|Icons]].
+- **Table of contents on folder and tag pages** — a folder's `index.md` or a tag's `tags/<tag>/index.md` shows its [[TableOfContents|table of contents]] on the folder or tag page. Sites with their own layout configuration need a small edit: see [[getting-started/upgrading#Upgrading from 5.5 to 5.6|Upgrading from 5.5 to 5.6]].
+- **Graph** — switching between light and dark mode recolours the graph instead of drawing it again, so it keeps its zoom and layout; the canvas follows the window's size; labels honour `opacityScale` from the start; tag pages stay out of the graph with `showTags: false`; and self-hosted copies of d3 and PixiJS are used when present. See [[Graph]].
+- **Popover previews** — previews nest, as in Obsidian Publish: a link inside a preview opens a preview of its own. Content inside a preview is now set up as on the page: Mermaid diagrams, foldable callouts, headings and lists, task states, canvases and Excalidraw drawings, Leaflet and TTRPG maps, code copy buttons, Bases tabs and sorting, and the properties view. A preview of a `.base` page shows the base. Plugin authors: Quartz fires a `"popover"` event for each preview ([[creating components#Scripts and Interactivity|Scripts and Interactivity]]).
+- **Layout report** — `npx quartz build --verbose` lists, per page type, the slots its page frame doesn't render and the components placed there (canvas pages show only the left sidebar). Plugin frames declare their slots with `PageFrame.slots`.
+- **Security fix: encrypted page passwords** — with [[NoteProperties]]' `includeAll: true`, or a Bases view with a `password` column, an [[EncryptedPages|encrypted page]]'s password was published in the page's HTML in the clear. [[EncryptedPages]] 1.3.2 takes the password out of the page's properties once the page is encrypted. Sites that used either should update and change those passwords.
+- **Fixes** — a click on a Bases column header sorts one step again (it went straight to descending), and a `render` (after unlocking an encrypted page) no longer resets the selected view; at exactly 800 and 1200 pixels wide the page no longer mixes two layouts; the same content builds the same pages every time (backlinks and limited base views no longer vary); SPA navigation keeps elements a browser extension added to the page's `<head>`; Matomo no longer counts the first page twice and Tinylytics uses its current script; a build without Google Fonts no longer fails on macOS ([[CustomOgImages]]).
+
+## New in 5.5
+
+Upgrading from 5.4? See [[getting-started/upgrading#Upgrading from 5.4 to 5.5|Upgrading from 5.4 to 5.5]].
+
+- **Short links** — the [[ShortPermalinks]] plugin gives a note a short address (`/s/k3x9a2bq`) and a "Copy short link" button. An ID can be set in the frontmatter, for example to keep a note's short link after it moved. It's in the default configuration in opt-in mode: only notes with `shortlink: true` in their frontmatter get one, so existing sites don't change. The `blog` template gives every post one.
+- **Notes for nested tags** — a note at `content/tags/<tag>.md` gives the page of `#<tag>` its text, title and `cssclasses`, also for nested tags (`tags/project/alpha.md` for `#project/alpha`) and tags with child tags. See [[TagPage]].
+- **Static or interactive embeds** — `enableInteraction` of [[CanvasPage]] and [[ObsidianPluginExcalidraw]] applies to embedded canvases and drawings, and one embed can differ with a word after `|`: `![[board.canvas|static]]` or `![[board.canvas|interactive]]`. Canvas and drawing pages can always be panned and zoomed, and their sidebar no longer pushes part of the canvas off the screen.
+- **Social images** — [[CustomOgImages]] generates several images at a time (about 3.5× faster on large sites), and `imageFormat: jpeg` writes JPEG images for sites shared where WebP isn't accepted.
+- **Properties panel** — long tags wrap inside their pill as in Obsidian, and `maxValueHeight` makes tall property values scroll inside their row. See [[Frontmatter#Properties panel plugin (note-properties)|NoteProperties]].
+- **Comments on chosen pages** — [[Comments]]: with `optIn: true`, only pages with `comments: true` get a comment section.
+- **Closer to Obsidian** — embedded SVG files render as images (no white box in dark mode), `.avif` images embed, and folded callouts open in the search preview and in popovers ([[ObsidianFlavoredMarkdown]]).
+- **RSS feed** — lists your most recent notes again on sites with folder or tag pages; pages without a date come after dated ones. See [[RSS Feed]].
+- **Fixes** — `npx quartz sync` keeps the notes it pulls in; sized images (`![[image.png|200]]`) keep their size with an Obsidian theme ([[ThemesCore]] 3.3); a folded callout is only as tall as its title when `custom.scss` sets margins; the graph keeps its colours in browsers that block reading canvas data; the mobile explorer no longer flashes open on page load; an alias too long for a file name no longer stops all redirects; words in raw HTML tables no longer run together in search.
+
+## New in 5.4
+
+Upgrading from 5.3? See [[getting-started/upgrading#Upgrading from 5.3 to 5.4|Upgrading from 5.3 to 5.4]].
+
+- **[[github-action|GitHub Action]]** — `quartz-community/action` builds and deploys a site from a repository that holds only your notes: no copy of Quartz, and an optional `quartz.config.yaml` and `quartz.lock.json`. The configuration can also be set in the workflow.
+- **Stable `extends`** — `extends: default` and local paths are stable: keep only your changes to the default configuration, and Quartz's updated defaults reach your site. See [[configuration#Extending the default configuration]].
+- **npm plugins in the lockfile** — npm plugins you add are pinned in `quartz.lock.json` (version and integrity) like Git plugins, instead of being written into Quartz's `package.json`, so upgrades don't conflict with them. See [[cli/plugin]].
+- **Config and lockfile together** — `quartz.lock.json` is read and written next to the config, and every `npx quartz plugin` command takes `--config` / `-C`, so a site's repository can hold its content, config and lockfile while Quartz is checked out elsewhere. See [[cli/build#Custom config file]].
+- **5.4.1** — links resolve as in Obsidian in more cases (`./` links, several notes with the same name), and popovers are placed correctly with Obsidian themes. See [[getting-started/upgrading#Upgrading from 5.4.0 to 5.4.1|Upgrading from 5.4.0 to 5.4.1]].
+- **5.4.2** — links resolve by file path before permalinks, as in Obsidian; `configuration.fonts.fontOrigin: local` loads no fonts; and under `npx quartz build --serve`, changing a note's `permalink` or `aliases` moves the page on the next rebuild, and `--baseDir` keeps links under the base path.
+
 ## New in 5.3
 
-Upgrading from 5.2? See [[upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2 to 5.3]] for the changes you may notice.
+Upgrading from 5.2? See [[getting-started/upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2 to 5.3]] for the changes you may notice.
 
 - **Accessibility** — the templates' colours meet WCAG AA contrast, and so does text in the table of contents, footer, folder and tag listings, search button and Bases group headings. The centre column is a `<main>` and the sidebars are `<aside>` elements, page listings no longer skip heading levels, and ARIA attributes and ids are valid in the table of contents, explorer, backlinks, heading anchors and Bases views.
 - **Faster pages** — component styles are one stylesheet (about 20 fewer render-blocking requests per page), the [[graph view]] loads d3 and PixiJS only when it is shown and opens five times faster on large sites, and KaTeX's stylesheet no longer blocks pages without math.
 - **Back and Forward** — with [[SPA Routing]], Back and Forward return to where you were on each page, and moving between headings of the same page only scrolls.
 - **Markup as in Obsidian** — [[ObsidianFlavoredMarkdown]] wraps each top-level block in Obsidian's `div.el-*` wrappers, renders [[Mermaid diagrams]] with Pele by default, and can fold headings and lists (`foldHeadings`, `foldLists`; on in the `obsidian` template). Transclusions use Obsidian's embed markup, a missing attachment reads "could not be found", and notes embedded with a Markdown link (`![](note.md#Section)`) are transcluded. Obsidian themes ([[ThemesCore]] 3.2) style all of these.
 - **Unresolved links** — links to pages that don't exist, or that a filter removed (drafts, [[ExplicitPublish]]), get the `broken` class, as Obsidian marks unresolved links (`links.disableBrokenWikilinks` is on by default). See [[CrawlLinks]].
-- **Extending a configuration** (experimental) — `extends: default` in `quartz.config.yaml` keeps only your changes to the default configuration; it also takes a path or an `https://` URL. Several presets can be listed and stack. Plugin entries can declare `before:` / `after:` other plugins. See [[configuration#Extending the default configuration]].
+- **Extending a configuration** (experimental; stable since 5.4) — `extends: default` in `quartz.config.yaml` keeps only your changes to the default configuration; it also takes a path or an `https://` URL. Several presets can be listed and stack. Plugin entries can declare `before:` / `after:` other plugins. See [[configuration#Extending the default configuration]].
 - **Slugs without accents** — `configuration.slugs.stripDiacritics` publishes `české/čeština.md` at `/ceske/cestina` and `Łódź.md` at `/lodz`, so URLs in Latin-script languages need no percent-encoding; other scripts are left as written. See [[configuration#General Configuration]].
 - **Layout conditions** — `is-index` (home page), `is-folder-index`, and `not-<condition>` for any condition (`not-has-tags`). See [[layout#Conditional Rendering]].
 - **Explorer** 1.2 — sort from YAML with rules applied in sequence (`sort: [folder, { by: date, direction: desc }]`), several explorers on a page (`rootFolder`), and `order` in YAML. See [[plugins/Explorer|Explorer]].
@@ -27,7 +67,7 @@ Upgrading from 5.2? See [[upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2
 
 ## New in 5.2
 
-Upgrading from 5.1? See [[upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1 to 5.2]].
+Upgrading from 5.1? See [[getting-started/upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1 to 5.2]].
 
 - **Obsidian themes** — [[ThemesCore]] 3.1 converts any Obsidian community theme at build time: name it as Obsidian lists it (`Minimal`, `AnuPpuccin`), or give a GitHub repository, a URL or a local `theme.css`. Style Settings exports and CSS snippets apply as in Obsidian.
 - **Fonts built in** — font loading is part of Quartz as `configuration.fonts` (formerly the Fonts plugin), including the interface font and per-heading fonts. See [[configuration#Fonts]].
@@ -39,7 +79,7 @@ Upgrading from 5.1? See [[upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1
 
 ## New in 5.1
 
-Upgrading from 5.0? See [[upgrading#Upgrading from 5.0 to 5.1|Upgrading from 5.0 to 5.1]] for the steps and the changes you may notice.
+Upgrading from 5.0? See [[getting-started/upgrading#Upgrading from 5.0 to 5.1|Upgrading from 5.0 to 5.1]] for the steps and the changes you may notice.
 
 - **[[prefetching|Prefetching]]** — pages are fetched before their links are followed, so they open at once (`configuration.prefetch`, default `viewport`). Works with and without SPA routing.
 - **[[built-in processing|Built-in processing]]** — frontmatter, link resolution, drafts and the content index are built into Quartz (`configuration.frontmatter`, `links`, `drafts`, `contentIndex`) instead of plugins that broke the site when disabled.

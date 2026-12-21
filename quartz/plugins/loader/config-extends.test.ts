@@ -165,6 +165,49 @@ describe("mergeQuartzConfigs", () => {
     assert.deepStrictEqual(merged.plugins[4], { source: "github:me/other" })
   })
 
+  test("a plugin listed twice in one file is two instances: the first merges, the second is appended", () => {
+    const merged = mergeQuartzConfigs(base(), {
+      plugins: [
+        {
+          source: "@quartz-community/graph",
+          options: { title: "first" },
+          layout: { position: "left" },
+        } as never,
+        {
+          source: "@quartz-community/graph",
+          enabled: true,
+          options: { title: "second" },
+          layout: { position: "right" },
+        } as never,
+      ],
+    })
+    const graphs = merged.plugins.filter((p) => String(p.source).includes("graph"))
+    assert.strictEqual(graphs.length, 2)
+    // the first merged into the base entry (keeps its place and the base's values)
+    assert.strictEqual(merged.plugins.indexOf(graphs[0]), 1)
+    assert.strictEqual((graphs[0].layout as { position?: string }).position, "left")
+    assert.strictEqual((graphs[0].options as { title?: string }).title, "first")
+    // the second is appended as written
+    assert.deepStrictEqual(graphs[1], {
+      source: "@quartz-community/graph",
+      enabled: true,
+      options: { title: "second" },
+      layout: { position: "right" },
+    })
+  })
+
+  test("across files, an entry still merges into the base's entry (not a new instance)", () => {
+    const once = mergeQuartzConfigs(base(), {
+      plugins: [{ source: "@quartz-community/graph", options: { title: "a" } } as never],
+    })
+    const twice = mergeQuartzConfigs(once, {
+      plugins: [{ source: "@quartz-community/graph", options: { title: "b" } } as never],
+    })
+    const graphs = twice.plugins.filter((p) => String(p.source).includes("graph"))
+    assert.strictEqual(graphs.length, 1)
+    assert.strictEqual((graphs[0].options as { title?: string }).title, "b")
+  })
+
   test("null removes a plugin's options, layout or order (back to the plugin's defaults)", () => {
     const merged = mergeQuartzConfigs(base(), {
       plugins: [
@@ -377,6 +420,70 @@ describe("resolveExtends", () => {
         }),
       ConfigExtendsError,
     )
+  })
+
+  describe("keys starting with $ are reserved", () => {
+    const own = path.join(root, "quartz.config.yaml")
+    const opts = { quartzRoot: root, readFile }
+
+    test("in the extending file, at any depth", async () => {
+      for (const [data, where] of [
+        [
+          { configuration: { ignorePatterns: { $append: ["drafts"] } } },
+          "configuration.ignorePatterns.$append",
+        ],
+        [{ configuration: { $pageTitle: "x" } }, "configuration.$pageTitle"],
+        [
+          { layout: { byPageType: { folder: { $exclude: [] } } } },
+          "layout.byPageType.folder.$exclude",
+        ],
+        [
+          { plugins: [{ source: "@quartz-community/explorer", options: { $merge: {} } }] },
+          "plugins.0.options.$merge",
+        ],
+        [
+          { plugins: [{ source: "@quartz-community/explorer", $remove: true }] },
+          "plugins.0.$remove",
+        ],
+        [{ $plugins: [] }, "$plugins"],
+      ] as const) {
+        await assert.rejects(
+          () => resolveExtends({ extends: "default", ...data }, own, opts),
+          {
+            name: "ConfigExtendsError",
+            message: `${own}: "${where}" — keys starting with "$" are reserved in configs that use "extends"`,
+          },
+          where,
+        )
+      }
+    })
+
+    test("in a base the config extends", async () => {
+      put("preset.yaml", { extends: "default", configuration: { $x: 1 } })
+      await assert.rejects(
+        () => resolveExtends({ extends: "./preset.yaml" }, own, opts),
+        /preset\.yaml: "configuration\.\$x" — keys starting with "\$" are reserved/,
+      )
+    })
+
+    test("the top-level $schema is allowed, and $ inside values is fine", async () => {
+      const merged = await resolveExtends(
+        {
+          $schema: "./quartz/plugins/quartz-plugins.schema.json",
+          extends: "default",
+          configuration: { pageTitle: "$5 tips", ignorePatterns: ["$tmp"] },
+        },
+        own,
+        opts,
+      )
+      assert.strictEqual(merged.configuration.pageTitle, "$5 tips")
+      assert.deepStrictEqual(merged.configuration.ignorePatterns, ["$tmp"])
+    })
+
+    test("a config without extends is not checked", async () => {
+      const data = { configuration: { pageTitle: "x", $custom: 1 }, plugins: [] }
+      assert.strictEqual(await resolveExtends(data, own, opts), data as never)
+    })
   })
 
   test("a base that is not a configuration object is an error", async () => {

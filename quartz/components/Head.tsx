@@ -5,6 +5,7 @@ import { googleFontHref, googleFontSubsetHref } from "../util/theme"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 import { unescapeHTML } from "../util/escape"
 import { realDate } from "../util/dates"
+import { ICON_SPRITE_PRELOAD_ATTR, iconSpriteHref } from "../util/icons"
 
 export default (() => {
   const Head: QuartzComponent = ({
@@ -16,10 +17,14 @@ export default (() => {
     const titleSuffix = cfg.pageTitleSuffix ?? ""
     const title =
       (fileData.frontmatter?.title ?? i18n(cfg.locale).propertyDefaults.title) + titleSuffix
+    // A page without a description (pages generated from a .base or .canvas file, tag pages
+    // without a note) gets no description tags: search engines then write a snippet from the
+    // page, where a placeholder ("No description provided") was shown in results and previews.
+    const generated = fileData.description?.trim()
     const description =
       fileData.frontmatter?.socialDescription ??
       fileData.frontmatter?.description ??
-      unescapeHTML(fileData.description?.trim() ?? i18n(cfg.locale).propertyDefaults.description)
+      (generated ? unescapeHTML(generated) : undefined)
 
     const { css, js, additionalHead } = externalResources
 
@@ -47,9 +52,12 @@ export default (() => {
     const modified = isArticle ? realDate(fileData, "modified")?.toISOString() : undefined
 
     const usesCustomOgImage = ctx.cfg.plugins.emitters.some((e) => e.name === "CustomOgImages")
+    // the Fonts plugin (configuration.fonts, on by default) loads the fonts itself
+    const fontsPluginOn = ctx.cfg.plugins.emitters.some((e) => e.name === "Fonts")
     const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
     const coreStylesheet = css[0]?.content
+    const iconSprite = iconSpriteHref(ctx, fileData.slug!)
     const coreScript = js.find(
       (r) => r.loadTime === "beforeDOMReady" && r.contentType === "external",
     )
@@ -62,7 +70,18 @@ export default (() => {
         {coreScript && coreScript.contentType === "external" && (
           <link rel="preload" href={coreScript.src} as="script" />
         )}
-        {cfg.theme.cdnCaching && cfg.theme.fontOrigin === "googleFonts" && (
+        {iconSprite && (
+          // without it, the icons appear a round trip after the page on a first visit; removed
+          // from a page without icons (renderWithIconSprite)
+          <link
+            rel="preload"
+            href={iconSprite}
+            as="image"
+            type="image/svg+xml"
+            {...{ [ICON_SPRITE_PRELOAD_ATTR]: "" }}
+          />
+        )}
+        {cfg.theme.cdnCaching && cfg.theme.fontOrigin === "googleFonts" && !fontsPluginOn && (
           <>
             <link rel="preconnect" href="https://fonts.googleapis.com" />
             {/* Font files are fetched with CORS, so only a CORS connection is reused. */}
@@ -82,9 +101,9 @@ export default (() => {
         {modified && <meta property="article:modified_time" content={modified} />}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={description} />
-        <meta property="og:description" content={description} />
-        <meta property="og:image:alt" content={description} />
+        {description && <meta name="twitter:description" content={description} />}
+        {description && <meta property="og:description" content={description} />}
+        <meta property="og:image:alt" content={description || title} />
 
         {!usesCustomOgImage && (
           <>
@@ -108,7 +127,7 @@ export default (() => {
         )}
 
         <link rel="icon" href={iconPath} />
-        <meta name="description" content={description} />
+        {description && <meta name="description" content={description} />}
         <meta name="generator" content="Quartz" />
 
         {css.map((resource) => CSSResourceToStyleElement(resource, true))}
