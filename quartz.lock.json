@@ -4,8 +4,8 @@
     "tui": {
       "source": "github:quartz-community/tui",
       "resolved": "https://github.com/quartz-community/tui.git",
-      "commit": "d1d51a626ef84a6f4d0933cce2b834a9db92282b",
-      "installedAt": "2026-10-30T17:42:25.103Z"
+      "commit": "485847b3a1801b8005cd5fedd7b59f571199801d",
+      "installedAt": "2026-12-21T14:31:25.364Z"
     }
   }
 }
